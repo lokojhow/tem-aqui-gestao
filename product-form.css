@@ -1,0 +1,45 @@
+/* Tem Aqui Gestão — formulário de produto (Novo / Editar produto)
+   Cada campo fica com o nome em cima e a caixa embaixo. */
+#productEditor .editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+#productEditor .editor-head h2{margin:0;font-size:22px;line-height:1.2;color:#172033}
+#productEditor .editor-head [data-close-product]{flex:none;border:1px solid #dfe7f0;background:#fff;color:#0759c7;border-radius:10px;padding:9px 14px;font-weight:700;font-size:14px}
+
+#productEditor .editor-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px 12px!important;margin-bottom:14px}
+#productEditor .editor-grid>label{display:flex!important;flex-direction:column;gap:6px;min-width:0;font-size:13px;font-weight:700;color:#4a5568}
+#productEditor .editor-grid>label:first-child,
+#productEditor .editor-grid>label.product-image-field,
+#productEditor .editor-grid>label:has(#editProductImage),
+#productEditor .editor-grid>label:has(#editProductBarcode){grid-column:1/-1}
+#productEditor .editor-grid input:not([type=checkbox]):not([type=file]),
+#productEditor .editor-grid select{display:block;width:100%;min-width:0;height:46px;margin:0;padding:0 12px;border:1px solid #d3dce8;border-radius:10px;background:#fff;color:#172033;font-size:16px;font-weight:500;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none}
+#productEditor .editor-grid select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23718096' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:18px}
+#productEditor .editor-grid input:focus,#productEditor .editor-grid select:focus{border-color:#0759c7;box-shadow:0 0 0 3px rgba(7,89,199,.12)}
+
+/* Botões do código de barras */
+#productEditor .barcode-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+#productEditor .barcode-actions button{display:flex;align-items:center;justify-content:center;gap:6px;height:42px;padding:0 10px!important;border-radius:10px!important;font-size:14px!important;font-weight:700!important}
+#productEditor .barcode-actions small{grid-column:1/-1;font-size:11px!important;font-weight:500;color:#718096}
+
+/* Foto do produto */
+#productEditor .product-image-tools{margin-top:4px}
+#productEditor .product-image-preview{height:170px}
+#productEditor .product-image-preview img{width:100%;height:100%;object-fit:contain}
+#productEditor .product-image-upload{height:46px;border-radius:10px!important;font-size:15px}
+#productEditor .product-image-tools small{font-size:12px;font-weight:500;color:#718096;line-height:1.4}
+
+/* Vitrine / ativo */
+#productEditor .toggle-line{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;padding:12px 14px;border:1px solid #dfe7f0;border-radius:10px;background:#fff;font-size:15px;color:#172033;cursor:pointer}
+#productEditor .toggle-line input[type=checkbox]{width:22px;height:22px;margin:0;flex:none;accent-color:#0759c7}
+#productEditor [data-save-product]{display:block;width:100%;height:50px;margin-top:6px;border:0;border-radius:12px;font-size:16px;font-weight:800}
+
+@media(max-width:560px){
+  /* números curtos (preço, estoque, unidade) ficam lado a lado também no celular */
+  #productEditor .editor-grid{grid-template-columns:1fr 1fr!important;gap:12px 10px!important}
+  #productEditor .editor-grid>label:has(#editProductName),
+  #productEditor .editor-grid>label:has(#editProductCategory),
+  #productEditor .editor-grid>label:has(#editProductSku),
+  #productEditor .editor-grid>label:has(#editProductBarcode),
+  #productEditor .editor-grid>label:has(#editProductImage),
+  #productEditor .editor-grid>label.product-image-field{grid-column:1/-1}
+  #productEditor .editor-head h2{font-size:20px}
+}

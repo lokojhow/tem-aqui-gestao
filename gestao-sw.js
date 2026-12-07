@@ -1,4 +1,4 @@
-const CACHE='tem-aqui-gestao-offline-v095';
+const CACHE='tem-aqui-gestao-offline-v096';
 const CORE=['./','./index.html','./manifest.json','./styles.css','./supabase-config.js','./gestao-backend.js','./offline-store.js','./offline-sync.js','./app.js','./app-v094.js','./checkout-customer-search.js','./mobile-ui-fixes.js','./customers-layout-fix.css','./customers-credit-v2.js','./customers-list-v3.js','./cash-dashboard-v2.css','./cash-dashboard-v2.js','./logo-tem-aqui-gestao.png','./icon-192.png','./icon-512.png','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(async c=>{for(const u of CORE){try{await c.add(u);}catch{}}}).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&k.startsWith('tem-aqui-gestao-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

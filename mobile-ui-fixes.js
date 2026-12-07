@@ -64,16 +64,17 @@
     const label=image.closest('label');if(!label)return;
     label.classList.add('product-image-field');
     const box=document.createElement('div');box.className='product-image-tools';
-    box.innerHTML='<div class="product-image-preview"><span>Sem imagem</span></div><label class="product-image-upload">📷 Escolher foto<input type="file" accept="image/*" capture="environment"></label><small>Você pode tirar uma foto ou escolher da galeria. A URL continua disponível para uso manual.</small>';
+    box.innerHTML='<div class="product-image-preview"><span>Sem imagem</span></div><div class="product-image-buttons"><label class="product-image-upload">🖼️ Galeria<input type="file" accept="image/*"></label><label class="product-image-upload camera">📷 Tirar foto<input type="file" accept="image/*" capture="environment"></label></div><small>Escolha uma imagem salva na galeria ou tire uma foto agora. A URL continua disponível para uso manual.</small>';
     label.appendChild(box);
     const preview=box.querySelector('.product-image-preview');
     const refresh=()=>{const v=image.value.trim();preview.innerHTML=v?`<img src="${v.replace(/"/g,'&quot;')}" alt="Prévia do produto">`:'<span>Sem imagem</span>';};
     refresh();image.addEventListener('input',refresh);
-    box.querySelector('input[type="file"]').addEventListener('change',async e=>{
+    box.querySelectorAll('input[type="file"]').forEach(input=>input.addEventListener('change',async e=>{
       const f=e.target.files?.[0];if(!f)return;
       try{image.value=await fileToDataUrl(f);image.dispatchEvent(new Event('input',{bubbles:true}));}
       catch(err){console.error(err);alert('Não foi possível preparar esta imagem. Tente outra foto.');}
-    });
+      finally{e.target.value='';}
+    }));
   }
 
   let stream=null,timer=null;
@@ -170,7 +171,7 @@
   const css=document.createElement('style');css.textContent=`
     .dialog-close-x{position:absolute;right:10px;top:8px;width:38px;height:38px;border:0;border-radius:50%;background:#eef2f6;font-size:26px;line-height:1;color:#344054;z-index:2}
     .page-back-button{border:0;background:#eef4fb;color:#0b5fc5;border-radius:9px;padding:9px 12px;font-weight:800;margin-right:10px}
-    .product-image-tools{display:grid;gap:8px;margin-top:8px}.product-image-preview{height:150px;border:1px dashed #cfd9e5;border-radius:10px;display:grid;place-items:center;overflow:hidden;background:#fafcff;color:#8794a3}.product-image-preview img{width:100%;height:100%;object-fit:contain}.product-image-upload{display:flex!important;align-items:center;justify-content:center;background:#0b5fc5;color:#fff;border-radius:8px;padding:10px!important;font-weight:800}.product-image-upload input{display:none}.product-image-tools small{color:#718096}
+    .product-image-tools{display:grid;gap:8px;margin-top:8px}.product-image-preview{height:150px;border:1px dashed #cfd9e5;border-radius:10px;display:grid;place-items:center;overflow:hidden;background:#fafcff;color:#8794a3}.product-image-preview img{width:100%;height:100%;object-fit:contain}.product-image-upload{display:flex!important;align-items:center;justify-content:center;background:#0b5fc5;color:#fff;border-radius:8px;padding:10px!important;font-weight:800}.product-image-upload input{display:none}.product-image-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.product-image-upload.camera{background:#16803c}.product-image-tools small{color:#718096}
     .camera-loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;background:#111827}.camera-permission-card{width:100%;min-height:260px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;background:#f8fafc;color:#172033}.camera-permission-icon{font-size:44px}.camera-permission-card b{font-size:18px}.camera-permission-card p{margin:0;max-width:360px;color:#667085;line-height:1.4}.camera-permission-card button{width:min(100%,340px);border:0;border-radius:10px;padding:13px 14px;font-weight:900}.camera-native-btn{background:#0b7a3d;color:#fff}.camera-retry-btn{background:#eaf2fb;color:#0b5fc5}.camera-permission-card small{color:#7b8794;max-width:340px;line-height:1.35}
     @media(max-width:900px){.page-heading{align-items:center!important;flex-wrap:wrap}.page-back-button{order:-2}.page-heading>div{flex:1;min-width:180px}.heading-actions{width:100%}.heading-actions button{flex:1}.management-grid{grid-template-columns:1fr!important}.management-list,.editor-card{min-height:auto!important}.editor-card{scroll-margin-top:16px}.editor-grid{grid-template-columns:1fr!important}}
   `;document.head.appendChild(css);

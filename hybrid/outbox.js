@@ -3,7 +3,7 @@
  */
 (function(root){
 'use strict';
-const TERMINAL=new Set(['INVALID','DENIED','NOT_FOUND','ID_REUSED','STOCK_CONFLICT','PRICE_CONFLICT','CREDIT_CONFLICT','CASH_CONFLICT','CASH_CLOSED','CASH_OPEN']);
+const TERMINAL=new Set(['INVALID','DENIED','NOT_FOUND','ID_REUSED','STOCK_CONFLICT','PRICE_CONFLICT','TIME_CONFLICT','CREDIT_CONFLICT','CASH_CONFLICT','CASH_CLOSED','CASH_OPEN']);
 function request(r){return new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
 function completion(t){return new Promise((ok,no)=>{t.oncomplete=ok;t.onabort=()=>no(t.error||new Error('Transaction aborted'));t.onerror=()=>no(t.error||new Error('Transaction failed'));});}
 async function connect(name='tem-aqui-hybrid-experimental'){

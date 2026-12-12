@@ -42,3 +42,25 @@ test('local device registration stores only a hash and revocation prevents authe
  assert.throws(()=>addDevice(c,{userId:'owner',deviceId:'desktop',role:'owner',permissions:[]}));
  c.devices[0].active=false;assert.equal(resolveRegistry(c.devices,token),null);
 });
+
+test('configured automatic backup preserves installation and license is scoped to local database',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hybrid-auto-backup-'));let db,stop;
+ try{
+ const filename=path.join(dir,'store.sqlite'),config=path.join(dir,'config.json'),backupDir=path.join(dir,'backups');
+ db=openStore(filename);
+ const {licenseStatus,startBackupSchedule}=require('./hybrid-server-cli.cjs');
+ const kp=generateKeyPairSync('ed25519');
+ const privateKey=kp.privateKey.export({type:'pkcs8',format:'pem'}),publicKey=kp.publicKey.export({type:'spki',format:'pem'});
+ const c={version:1,storeId:'loja',database:'store.sqlite',devices:[],backupDirectory:backupDir,issuerPublicKey:publicKey};
+ const now=Date.now();
+ c.licenseToken=issue({version:1,licenseId:'lic1',installationId:db.installationId,storeId:'loja',issuedAt:now-1000,expiresAt:now+86400000,integrations:['itaiba']},privateKey);
+ fs.writeFileSync(config,JSON.stringify(c));
+ assert.equal(licenseStatus(config,c).status,'valid');
+ assert.equal(licenseStatus(config,{...c,storeId:'outra'}).status,'invalid');
+ const messages=[];stop=startBackupSchedule(config,{interval:1000,log:x=>messages.push(x)});
+ for(let i=0;i<100&&!messages.some(x=>x.startsWith('Backup verificado:'));i++)await new Promise(r=>setTimeout(r,25));
+ assert.ok(messages.some(x=>x.startsWith('Backup verificado:')),messages.join('\n'));
+ const files=fs.readdirSync(backupDir).filter(x=>x.endsWith('.sqlite'));assert.ok(files.length>=1);
+ assert.equal(integrity(path.join(backupDir,files[0])),db.installationId);
+ }finally{if(stop)stop();if(db)db.close();fs.rmSync(dir,{recursive:true,force:true});}
+});

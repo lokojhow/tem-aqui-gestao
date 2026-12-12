@@ -28,4 +28,4 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/gestao-hybrid-tests" --no-save --ignore-scripts --no-audit --no-fund fake-indexeddb@6.0.0
       - name: Testar fila offline
         shell: bash
-        run: NODE_PATH="$RUNNER_TEMP/gestao-hybrid-tests/node_modules" node --test desktop/hybrid-outbox.test.cjs
+        run: NODE_PATH="$RUNNER_TEMP/gestao-hybrid-tests/node_modules" node --test desktop/hybrid-outbox.test.cjs desktop/hybrid-terminal.test.cjs

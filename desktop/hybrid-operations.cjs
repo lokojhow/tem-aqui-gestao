@@ -26,7 +26,7 @@ function execute(store,actor,op) {
   check(actor.role==='owner'||actor.permissions?.[required[type]]===true,'DENIED','Sem permissão');
   const input=op.data;
   check(input&&typeof input==='object'&&!Array.isArray(input),'INVALID','Dados inválidos');
-  const signature=createHash('sha256').update(canonical({type,input,userId,deviceId})).digest('hex');
+  const signature=createHash('sha256').update(canonical({type,input,userId,deviceId,createdAt:op.createdAt??null})).digest('hex');
   const receiptKey='op:'+operationId;
   for(let retry=0;retry<5;retry++){
     const receipt=store.read(storeId,receiptKey);
@@ -36,8 +36,10 @@ function execute(store,actor,op) {
     }
     const row=store.read(storeId,'commercial-v1');
     const s=row.value?clone(row.value):{products:[],customers:[],sales:[],cash:[],movements:[],credit:[]};
-    const now=new Date().toISOString();
-    const result=apply(s,{type,input,userId,deviceId,now,operationId,storeId});
+    const receivedAt=new Date().toISOString();
+    let now=receivedAt;
+    if(op.createdAt!=null){check(typeof op.createdAt==='string'&&Number.isFinite(Date.parse(op.createdAt)),'INVALID','Data de operação inválida');now=new Date(op.createdAt).toISOString();check(Date.parse(now)<=Date.parse(receivedAt)+300000,'TIME_CONFLICT','Relógio do dispositivo adiantado');}
+    const result={...apply(s,{type,input,userId,deviceId,now,operationId,storeId}),revision:row.revision+1,receivedAt,occurredAt:now};
     try{
       store.commit(storeId,[{kind:'commercial-v1',expectedRevision:row.revision,value:s},{kind:receiptKey,expectedRevision:0,value:{signature,result}}]);
       return result;
@@ -117,7 +119,7 @@ function apply(s,{type,input:d,userId,deviceId,now,operationId,storeId}){
       s.credit.push({id:operationId,customer_id:customer.id,movement_type:'purchase',amount:total/100,created_at:now,note:opt(d.note)});
     }
     if(customer){customer.totalSpentCents=add(customer.totalSpentCents,total);customer.last_purchase=now;}
-    s.sales.push({id:operationId,store_id:storeId,deviceId,userId,cashId:box.id,items,subtotal:subtotal/100,total:total/100,discount:discount/100,surcharge:surcharge/100,payment_detail:d.payment,customer_id:customer?.id||null,due_date:opt(d.dueDate,30)||null,note:opt(d.note),status:'completed',created_at:now});
+    s.sales.push({id:operationId,store_id:storeId,deviceId,userId,cashId:box.id,items,subtotal:subtotal/100,total:total/100,discount:discount/100,surcharge:surcharge/100,payment_detail:d.payment,customer_id:customer?.id||null,due_date:opt(d.dueDate,30)||null,note:opt(d.note),status:'completed',created_at:now,received_at:new Date().toISOString(),item_count:items.reduce((n,i)=>n+i.qty,0),seller_name:userId,customer_name:customer?.customer_name||null,payment_method:{dinheiro:'cash',cartao:'card',pix:'pix',ficha:'credit'}[d.payment]});
     return {...result,id:operationId,total:total/100};
   }
   fail('INVALID','Operação desconhecida');

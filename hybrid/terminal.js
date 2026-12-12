@@ -134,7 +134,7 @@ async function openTerminal({token,baseURL,dbName='tem-aqui-hybrid-terminal',sen
    });
   }
   await serial(synchronize);
-  return {identity,view:()=>serial(view),submit,sync:()=>serial(synchronize),list:()=>serial(()=>outbox.list()),close:()=>serial(()=>{outbox.close();cache.close();})};
+  return {identity,view:()=>serial(view),submit,sync:()=>serial(synchronize),retryConflict:operationId=>serial(async()=>{await outbox.retryConflict(operationId);return synchronize();}),list:()=>serial(()=>outbox.list()),close:()=>serial(()=>{outbox.close();cache.close();})};
  }catch(e){if(outbox)outbox.close();cache.close();throw e;}
 }
 root.GestaoHybridTerminal={openTerminal,projection,projectOne};

@@ -5,6 +5,8 @@ const fs=require('node:fs'),path=require('node:path'),{randomBytes,randomUUID}=r
 const {startApi,resolveRegistry,tokenHash}=require('./hybrid-api.cjs');
 const {createWeb}=require('./hybrid-web.cjs');
 const {createBackup,restoreToNewFile,integrity}=require('./hybrid-backup.cjs');
+const {inspect}=require('./hybrid-license.cjs');
+const {createPublicKey}=require('node:crypto');
 const ID=/^[A-Za-z0-9_-]{1,80}$/;
 const KEYS=['sell','products','stock','customers','credit','reports','cash','settings','promotions'];
 const safeId=x=>{if(typeof x!=='string'||!ID.test(x))throw Error('Identificador inválido');return x;};
@@ -31,6 +33,23 @@ function addDevice(c,{userId,deviceId,role,permissions}){
  return token;
 }
 function abs(file,relative){return path.resolve(path.dirname(file),relative);}
+function licenseStatus(file,c){
+ if(!c.licenseToken||!c.issuerPublicKey)return {status:'not_configured',integrations:[],connectorStatus:'not_installed'};
+ try{return {...inspect(c.licenseToken,c.issuerPublicKey,{storeId:c.storeId,installationId:integrity(abs(file,c.database))}),connectorStatus:'not_installed'};}
+ catch{return {status:'invalid',integrations:[],connectorStatus:'not_installed'};}
+}
+function startBackupSchedule(file,{interval=86400000,log=console.log}={}){
+ let busy=false,stopped=false,last=0;
+ async function tick(){
+  if(stopped||busy)return;busy=true;
+  try{
+   const c=read(file);if(!c.backupDirectory||Date.now()-last<interval)return;
+   const target=path.join(c.backupDirectory,'gestao-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID()+'.sqlite');
+   await createBackup(abs(file,c.database),target);last=Date.now();log('Backup verificado: '+target);
+  }catch(e){log('Falha de backup: '+e.message);}finally{busy=false;}
+ }
+ const timer=setInterval(tick,Math.min(interval,60000));tick();return ()=>{stopped=true;clearInterval(timer);};
+}
 async function main(args){
  const [cmd,raw,...rest]=args,file=configPath(raw);
  if(cmd==='init'){
@@ -53,12 +72,31 @@ async function main(args){
   if(!matches.length)throw Error('Dispositivo ativo não encontrado');
   for(const d of matches)d.active=false;save(file,c);console.log('Acesso revogado no servidor');return;
  }
+ if(cmd==='license-trust'){
+  const [publicKeyFile]=rest;if(!publicKeyFile)throw Error('Informe a chave pública do emissor conferida com a Click');
+  if(c.issuerPublicKey)throw Error('Emissor já configurado; não é permitido trocar automaticamente');
+  const key=createPublicKey(fs.readFileSync(publicKeyFile));if(key.asymmetricKeyType!=='ed25519')throw Error('Chave inválida');
+  c.issuerPublicKey=key.export({type:'spki',format:'pem'}).toString();save(file,c);console.log('Emissor configurado');return;
+ }
+ if(cmd==='license-install'){
+  const [tokenFile]=rest;if(!tokenFile||!c.issuerPublicKey)throw Error('Informe arquivo da licença e configure antes o emissor');
+  const candidate={...c,licenseToken:fs.readFileSync(tokenFile,'utf8').trim()};
+  const status=licenseStatus(file,candidate);if(status.status!=='valid')throw Error('Licença não válida para este estabelecimento e instalação');
+  save(file,candidate);console.log(status);return;
+ }
+ if(cmd==='license-status'){console.log(licenseStatus(file,c));return;}
+ if(cmd==='backup-config'){
+  const [directory]=rest;if(!directory)throw Error('Informe a pasta de backup em disco seguro');
+  const dest=path.resolve(directory);if(dest===path.dirname(abs(file,c.database)))throw Error('Use pasta de backup separada do banco');
+  fs.mkdirSync(dest,{recursive:true});c.backupDirectory=dest;save(file,c);console.log('Backup diário configurado, sem exclusão automática');return;
+ }
  if(cmd==='serve'){
   const key=fs.readFileSync(abs(file,c.tls.key)),cert=fs.readFileSync(abs(file,c.tls.cert));
   if(!Number.isInteger(c.port)||c.port<1||c.port>65535||typeof c.host!=='string')throw Error('Endereço inválido');
-  const api=await startApi({filename:abs(file,c.database),host:c.host,port:c.port,tls:{key,cert},web:createWeb(),resolveActor:token=>resolveRegistry(read(file).devices,token)});
+  const api=await startApi({filename:abs(file,c.database),host:c.host,port:c.port,tls:{key,cert},web:createWeb(),getLicenseStatus:()=>licenseStatus(file,read(file)),resolveActor:token=>resolveRegistry(read(file).devices,token)});
   console.log('API experimental HTTPS na porta '+api.address.port);
-  const stop=()=>api.close().catch(e=>{console.error(e.message);process.exitCode=1;});
+  const stopBackup=startBackupSchedule(file);let closing=false;
+  const stop=()=>{if(closing)return;closing=true;stopBackup();return api.close().catch(e=>{console.error(e.message);process.exitCode=1;});};
   process.once('SIGINT',stop);process.once('SIGTERM',stop);return;
  }
  if(cmd==='backup'){
@@ -72,7 +110,7 @@ async function main(args){
   console.log(await restoreToNewFile(backupFile,destination,installationId));return;
  }
  if(cmd==='identify'){console.log(integrity(abs(file,c.database)));return;}
- throw Error('Comandos: init, device-add, device-disable, serve, backup, restore-copy, identify');
+ throw Error('Comandos: init, device-add, device-disable, serve, backup, backup-config, restore-copy, identify, license-trust, license-install, license-status');
 }
-module.exports={addDevice,read,save};
+module.exports={addDevice,read,save,licenseStatus,startBackupSchedule};
 if(require.main===module)main(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=1;});

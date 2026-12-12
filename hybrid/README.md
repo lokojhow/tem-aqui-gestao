@@ -1,46 +1,75 @@
-# Tem Aqui Gestão — modo híbrido (experimental)
+# Tem Aqui Gestão — Piloto híbrido local 0.1.0
 
-## Objetivo e isolamento
-Mesmo produto, interface e repositório, com instalação independente e integração opcional com Tem Aqui Itaíba, Tupanatinga e Entregas. A fonte oficial do modo independente é o banco no computador-servidor do estabelecimento. Terminais autorizados podem trabalhar pela rede local, remotamente por canal seguro ou desconectados; neste último caso mantêm uma projeção local e uma fila persistente. Nenhuma alteração deve ser mesclada em main antes da homologação. Não executar workflows de publicação estável a partir desta branch.
+**Experimental, somente dados fictícios.** Branch feat/modo-hibrido-local. Nenhum arquivo preexistente deve ser modificado em main, nem a release windows-latest substituída. O modo integrado existente permanece separado. Este piloto ainda não é a versão comercial completa.
 
-## Implementação nesta branch
-- desktop/hybrid-local-server.cjs: SQLite experimental, isolamento por comércio, revisões e gravações atômicas.
-- desktop/hybrid-operations.cjs: comandos de produtos, estoque, clientes, recebimentos, caixa e vendas; identificador único por operação; recibo idempotente; horário de ocorrência e recebimento separados.
-- desktop/hybrid-api.cjs: API de diagnóstico, snapshot autorizado e operações; credenciais aleatórias por usuário/dispositivo; HTTPS obrigatório fora do teste loopback.
-- hybrid/outbox.js: fila IndexedDB persistente, ordenada, isolada por operador/dispositivo; preserva operações e comprovantes; não apaga conflitos.
-- hybrid/terminal.js: cache do snapshot e projeção das operações pendentes; primeira autenticação online; envio com a mesma identidade; reconciliação pela revisão do servidor.
-- desktop/hybrid-server-cli.cjs: configuração local, credenciais de dispositivos, revogação, serviço experimental HTTPS e comandos de backup/restauração.
-- desktop/hybrid-backup.cjs: backup SQLite consistente, verificação de integridade e restauração em novo arquivo sem substituir o banco ativo.
-- desktop/hybrid-license.cjs: assinatura e verificação offline de licença e integrações permitidas. Ainda não há cobrança, painel administrativo ou política de suspensão.
-- testes Node e IndexedDB simulado; workflow exclusivo desta branch, em Windows e Linux, sem publicação.
+## O que o piloto implementa
 
-## Operação de desenvolvimento (somente dados fictícios)
-Use Node 22.16.0, terminal com acesso ao código e uma pasta de dados exclusiva fora do repositório. O módulo SQLite dessa versão do Node é experimental. A pasta de dados, certificados, backups e configurações não devem ser publicados. No Windows, configure as ACLs para limitar o acesso ao usuário/serviço local. Em Linux restrinja as permissões do diretório.
+- Servidor SQLite no computador do estabelecimento, gravações atômicas e recibos idempotentes de operações. O servidor não usa Supabase.
+- Interface original (index.html e app-v094.js, transformados apenas ao servir a versão piloto); PDV, produtos, categorias, promoções, estoque, clientes, fiado, caixa e relatórios básicos. Reaproveita o logo e os estilos; inclui os leitores existentes, mas requer teste físico.
+- Terminal HTTPS com cache de dados e fila IndexedDB, inclusive após fechar o navegador. Após reconectar, reenvia o mesmo ID e payload, valida a revisão e atualiza os dados. O PWA possui cache próprio, sem scripts CDN.
+- Credencial individual por operador e dispositivo; permissões e revogação no servidor. No piloto, o operador digita identificador e token do dispositivo, inclusive para reabrir o cache offline.
+- Indicador explícito de pendências e conflitos; reenvio manual do mesmo ID após conferência. Não há descarte de vendas pendentes.
+- Backup consistente SQLite, verificação de integridade, restauração em novo arquivo, e backup diário configurável enquanto o servidor estiver ligado.
+- Painel Click separado: cadastro de estabelecimento, mensalidade por cliente, recebimentos manuais, licenças assinadas Ed25519, autorização individual de Itaíba, Tupanatinga e Entregas. Sem acesso ao banco de vendas dos clientes.
+- Instalação de licença no computador-servidor, validada pela instalação e estabelecimento. As autorizações podem ser consultadas pela API autenticada, mas os conectores externos ainda não foram implantados. Nenhuma licença bloqueia acesso ao banco comercial neste piloto.
+- Instalador Windows separado (Inno Setup) e pacote do painel administrativo. Os builds são artefatos privados da execução do GitHub Actions, não uma publicação ou atualização da versão estável.
 
-1. `node desktop/hybrid-local-server.cjs --self-test`
-2. `node --test desktop/hybrid-operations.test.cjs desktop/hybrid-api.test.cjs desktop/hybrid-admin.test.cjs`
-3. Para os testes de fila e terminal, instalar fake-indexeddb@6.0.0 em ambiente de teste separado e apontar NODE_PATH para o node_modules correspondente. Executar `node --test desktop/hybrid-outbox.test.cjs desktop/hybrid-terminal.test.cjs`.
-4. Inicialização experimental: `node desktop/hybrid-server-cli.cjs init CAMINHO/config.json loja1 proprietario pc1`. Guarde o token aleatório em local seguro. Não reutilize o banco existente do Tem Aqui.
-5. Providenciar certificados TLS confiáveis para o nome do servidor. Configurar os arquivos server-key.pem e server-cert.pem na pasta indicada, host e porta. Nunca aceitar certificados inválidos nem desabilitar a validação TLS. `node desktop/hybrid-server-cli.cjs serve CAMINHO/config.json`. Por padrão, somente loopback.
-6. Cadastrar terminal experimental: `node desktop/hybrid-server-cli.cjs device-add CAMINHO/config.json vendedor celular1 employee sell,cash,customers,credit`. Revogar: `node desktop/hybrid-server-cli.cjs device-disable CAMINHO/config.json vendedor celular1`.
-7. Após inicializar o banco, backup: `node desktop/hybrid-server-cli.cjs backup CAMINHO/config.json OUTRO_LOCAL/backup.sqlite`. Restaurar somente em arquivo novo usando restore-copy e o ID da instalação (comando identify). Para substituição planejada, parar o serviço, verificar a cópia e preservar o original. Backup do registro de dispositivos/configuração e certificados exige procedimento separado e seguro.
-8. O teste de comunicação HTTP sem TLS é exclusivo para loopback automatizado. Não utilizar em rede real.
+## Instalação piloto no Windows
 
-## Regras de consistência
-- A gravação da venda, estoque, caixa e crédito ocorre junto ao recibo da operação. Reenviar o mesmo identificador e conteúdo não pode gerar outra venda.
-- Quando a conexão cai, a projeção do terminal é provisória. A fila contém operações imutáveis e o servidor é a autoridade final. Se o preço, saldo, caixa, relógio ou estoque divergir, a operação fica em conflito, com as seguintes bloqueadas até tratamento. O operador deve ser informado; uma venda já feita não pode simplesmente desaparecer.
-- O servidor verifica as permissões com a identidade vinculada ao token, não com o perfil fornecido pelo cliente. Revogação remota só pode ser conhecida pelo terminal ao reconectar.
-- A decisão atual de piloto é impedir estoque negativo e tratar preço alterado como conflito. Limite de crédito zero foi interpretado como sem limite. Essas regras e descontos/permissões especiais precisam de aprovação comercial antes da produção.
-- O uso de snapshots JSON por comércio é experimental e limitado; validar carga, crescimento e migração para tabelas comerciais normalizadas antes de escalar.
+1. No GitHub Actions, abra o workflow "Gerar instalador isolado do piloto híbrido", selecione uma execução aprovada e baixe o artefato Tem-Aqui-Gestao-Hybrid-Piloto. O ZIP contém o instalador .exe e SHA-256. Confira o hash antes de executar. A versão piloto não possui assinatura comercial de código.
+2. Instale no caminho sugerido, separado da aplicação estável. Abra "Iniciar servidor piloto" no menu Iniciar. O script usa a pasta LOCALAPPDATA/ClickTecnologia/TemAquiGestaoHybridPilot, fora do diretório do programa. Não use dados reais.
+3. A primeira execução cria configuração e uma credencial de proprietário. Guarde o token em local seguro. Não envie por chat, não inclua em URL, não o publique.
+4. É obrigatório fornecer certificado TLS confiável para o nome/IP do servidor, com chave privada correspondente. Os arquivos padrão são server-key.pem e server-cert.pem na pasta de dados. Configure host/porta e rede somente com suporte técnico. A configuração inicial escuta exclusivamente 127.0.0.1:8765; não permite acesso remoto enquanto não configurada. Não desative a validação TLS.
+5. Após iniciar, abra https://NOME_DO_SERVIDOR:8765 (substitua pelo endereço coberto pelo certificado). Faça o login com o identificador e token do operador. Para outro terminal, cadastre um dispositivo específico. O navegador precisa confiar no certificado. Instale o PWA se o navegador oferecer essa opção.
+6. Mantenha a janela do servidor aberta. Serviço Windows e inicialização automática em segundo plano ainda não estão instalados. O instalador não apaga o banco de dados ao desinstalar.
 
-## Ainda não liberado para produção
-1. Adaptador completo de GestaoBackend, conexão com o layout original e todas as funcionalidades existentes (incluindo categorias, promoções, imagens, funcionários, relatórios, impressão e integrações). Nenhum arquivo original foi substituído.
-2. Fluxo de login/pareamento com usuário e senha, credenciais protegidas por armazenamento seguro, criptografia de dados locais sensíveis, política de sessão offline e revogação. A autenticação por token do piloto não substitui esse fluxo.
-3. Hospedagem local dos arquivos web/PWA, cache integral offline, sincronização automática na interface, indicador claro de vendas pendentes e painel de resolução de conflitos. O módulo de fila oferece agendamento, mas ainda não está conectado ao PDV.
-4. Rede remota segura por túnel/VPN com identidade e TLS confiável, configuração de firewall e testes com celulares reais. Não abrir a porta do banco na internet.
-5. Central administrativa Click Tecnologia, cadastro de clientes, cobrança mensal, emissão/revogação de licenças e integrações reais com os outros sistemas. A licença assinada é apenas uma base técnica; não existe bloqueio comercial automático.
-6. Backup automático com retenção, armazenamento externo/criptografia, recuperação testada em ambiente de cliente; procedimento de migração de dados atuais.
-7. Instalador experimental separado, serviço Windows em segundo plano e inicialização automática; não usar a release windows-latest existente. Verificar compatibilidade Electron e Node.
-8. Testes de regressão do modo integrado original, concorrência em carga, homologação fiscal quando aplicável, testes físicos e aprovação do proprietário.
+## Comandos do servidor (Node 22.16.0)
 
-O repositório atualmente é público. Não incluir credenciais, chaves privadas, arquivos de configuração reais ou dados pessoais/comerciais. Não alterar a visibilidade sem autorização do proprietário.
+Os comandos são executados no diretório de instalação, usando runtime/node.exe no Windows ou Node compatível para desenvolvimento. Use a pasta de dados exclusiva e restrita por ACLs. Substitua CONFIG pelo caminho completo de config.json.
+
+- `node desktop/hybrid-server-cli.cjs init CONFIG loja1 proprietario pc1` — criar instalação.
+- `node desktop/hybrid-server-cli.cjs serve CONFIG` — iniciar servidor com interface HTTPS.
+- `node desktop/hybrid-server-cli.cjs device-add CONFIG vendedor celular1 employee sell,cash,customers,credit` — token individual.
+- `node desktop/hybrid-server-cli.cjs device-disable CONFIG vendedor celular1` — revogar acesso; dispositivo offline só recebe a revogação ao reconectar.
+- `node desktop/hybrid-server-cli.cjs identify CONFIG` — ID da instalação depois de iniciar o banco.
+- `node desktop/hybrid-server-cli.cjs backup CONFIG DESTINO/backup.sqlite` — backup manual. Destino deve ser novo.
+- `node desktop/hybrid-server-cli.cjs backup-config CONFIG PASTA_EXTERNA` — backup diário; não exclui backups automaticamente. Escolha disco seguro e protegido. A rotina começa com o servidor ligado e não depende de nuvem.
+- `node desktop/hybrid-server-cli.cjs restore-copy CONFIG BACKUP NOVO_ARQUIVO ID_DA_INSTALACAO` — restauração em novo arquivo. Não sobrescreve o banco ativo. Parar servidor e preservar original antes de qualquer substituição.
+- `node desktop/hybrid-server-cli.cjs license-trust CONFIG CHAVE_PUBLICA_PEM` — configure uma vez a chave pública conferida com a Click.
+- `node desktop/hybrid-server-cli.cjs license-install CONFIG ARQUIVO_LICENCA` — instalar licença assinada; exige ID da loja e instalação correspondentes e validade vigente.
+- `node desktop/hybrid-server-cli.cjs license-status CONFIG` — consultar status e autorizações.
+
+Faça backup separado da configuração, do registro de credenciais, das chaves TLS e do emissor administrativo. Nenhum desses arquivos deve ir ao GitHub. A rotina automática copia somente o banco comercial. Recomenda-se disco externo criptografado e teste periódico de restauração.
+
+## Painel Click Tecnologia
+
+Baixe separadamente o artefato Click-Admin-Piloto e extraia em pasta exclusiva do administrador. Execute admin-start.ps1 (ou os comandos abaixo com Node). Guarde o token do painel e a chave privada; o pacote distribuído aos clientes não deve conter a chave de emissão.
+
+- `node hybrid/admin-server.cjs init DIRETORIO_ADMIN` — cria banco, chave Ed25519 e token do administrador.
+- `node hybrid/admin-server.cjs serve DIRETORIO_ADMIN 8766` — painel em http://127.0.0.1:8766, apenas na própria máquina.
+
+Cadastre o estabelecimento com seu ID de instalação, valor mensal acordado e ID da loja. Os recebimentos são manuais, identificados por referência única; não existe cobrança bancária automática. Selecione as integrações permitidas e emita licença com validade. Salve a licença e a chave pública separadamente para instalação no servidor do cliente. Desativar um cadastro impede novas licenças; as já emitidas não são revogadas instantaneamente. A central ainda não está hospedada na internet.
+
+## Regras adotadas para o piloto
+
+- O servidor é a autoridade final; em operação offline os dados são provisórios. Conflitos não são descartados. A fila só avança após confirmação ou tratamento do conflito inicial.
+- Estoque negativo não é permitido. Divergência de preço, caixa ou saldo gera conflito. Limite de crédito zero significa sem limite. Promoções simultâneas usam o maior desconto vigente, com arredondamento em centavos; publicação externa é bloqueada. Política comercial definitiva ainda precisa de homologação.
+- A licença controla autorizações assinadas; não ativa integrações nem envia os dados da loja. Não há política automática de bloqueio por vencimento.
+- A credencial é individual; não há login por senha, pareamento por QR ou sessão offline com vencimento definidos. Não use em ambiente compartilhado sem proteção do sistema operacional e do dispositivo.
+- A base SQLite usa snapshots JSON limitados a 16 MiB; validar volume e normalização antes de uso comercial. Não aceitar dados pessoais reais neste piloto.
+
+## Testes
+
+O workflow de testes executa a base SQLite, API, operações, backup, licenças, categorias, promoção, painel Click, fila e adaptador em Windows e Linux. Um job separado em Ubuntu 24.04 usa Chromium real para registrar venda sem rede, reabrir o PWA e reconciliar com o servidor. Os builds do instalador usam testes de núcleo como pré-condição. Consulte a execução específica correspondente ao commit antes de utilizar o artefato.
+
+## Pendências reais antes de comercializar
+
+- Homologação no computador Windows do usuário, navegador/celular reais, periféricos, impressoras, teste de rede e servidor remoto. Configurar TLS, firewall e VPN/túnel seguro sem expor o banco. Não há serviço Windows automático.
+- Gestão visual completa de funcionários, login por senha e pareamento, armazenamento protegido de credenciais, criptografia do cache e política de acesso offline/revogação.
+- Integrações reais, com autorização explícita e mapeamento de cada estabelecimento, Tem Aqui Itaíba/Tupanatinga/Entregas. Preservar a operação integrada atual. Nenhum conector real implementado no piloto.
+- Hospedar e proteger o painel Click para acesso centralizado remoto; configurar recebimentos reais e política de renovação/licença, sem bloquear acesso ou exportação dos dados do cliente.
+- Imagens locais dos produtos, recursos adicionais e correções específicas da interface original, impressão, relatórios avançados, migração segura e reconciliação de dados existentes, testes de regressão integral.
+- Resolução auditada de conflitos irreconciliáveis, proteção contra uso simultâneo de múltiplas abas, testes de carga e crescimento, retenção e criptografia dos backups, recuperação de configuração e chaves.
+- Assinatura do instalador, atualização automática segregada, políticas comerciais e fiscais aplicáveis (não é emissão de NF-e/NFC-e).
+
+O repositório é público. Não publicar credenciais, chaves privadas, bancos de clientes, dados pessoais ou configurações reais.

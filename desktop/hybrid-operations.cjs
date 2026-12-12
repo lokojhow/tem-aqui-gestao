@@ -16,7 +16,7 @@ function canonical(x) {
   if(Array.isArray(x)) return '['+x.map(canonical).join(',')+']';
   return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}';
 }
-const required={saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit',openCash:'cash',closeCash:'cash',finalizeSale:'sell'};
+const required={saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit',openCash:'cash',closeCash:'cash',finalizeSale:'sell',createCategory:'products',renameCategory:'products'};
 function execute(store,actor,op) {
   check(actor&&actor.active===true,'DENIED','Acesso inativo');
   const storeId=id(actor.storeId), userId=id(actor.userId), deviceId=id(actor.deviceId);
@@ -52,6 +52,14 @@ function apply(s,{type,input:d,userId,deviceId,now,operationId,storeId}){
   const cash=()=>{const c=s.cash.find(x=>x.deviceId===deviceId&&x.userId===userId&&x.status==='open');check(c,'CASH_CLOSED','Abra o caixa deste operador e dispositivo');return c;};
   const movement=(p,before,kind,note)=>s.movements.push({id:randomUUID(),product_id:p.id,previous_stock:before/1000,new_stock:p.stockMilli/1000,quantity:Math.abs(p.stockMilli-before)/1000,movement_type:kind,note,user_id:userId,created_at:now});
   const result={operationId,status:'applied'};
+  s.categories??=[...new Set(['Outros',...s.products.map(p=>p.category)])].map(name=>({id:randomUUID(),name,active:true}));
+  if(type==='createCategory'){
+    const name=str(d.name,60);check(!s.categories.some(c=>c.name.toLowerCase()===name.toLowerCase()),'INVALID','Categoria já existe');
+    s.categories.push({id:operationId,name,active:true});return {...result,id:operationId};
+  }
+  if(type==='renameCategory'){
+    const old=str(d.oldName,60),name=str(d.name,60),cat=s.categories.find(c=>c.name===old);check(cat,'NOT_FOUND','Categoria não encontrada');check(!s.categories.some(c=>c.id!==cat.id&&c.name.toLowerCase()===name.toLowerCase()),'INVALID','Categoria já existe');cat.name=name;for(const p of s.products)if(p.category===old)p.category=name;return {...result,id:cat.id};
+  }
   if(type==='saveProduct'){
     const p=d.id?find(s.products,d.id):{id:operationId,stockMilli:0};
     if(!d.id)check(!s.products.some(x=>x.id===p.id),'INVALID','Produto duplicado');
@@ -60,6 +68,7 @@ function apply(s,{type,input:d,userId,deviceId,now,operationId,storeId}){
     const barcode=opt(d.barcode,100);
     check(!barcode||!s.products.some(x=>x.id!==p.id&&x.barcode===barcode),'INVALID','Código de barras duplicado');
     Object.assign(p,{name:str(d.name),category:opt(d.category)||'Outros',barcode,sku:opt(d.sku,100),priceCents:money(d.price),costCents:money(d.cost??0),stockMilli:next,minimumMilli:qty(d.minimumStock??0),unit:opt(d.unit,20)||'un.',active:d.active!==false,showcase:d.showcase!==false});
+    if(!s.categories.some(c=>c.name===p.category))s.categories.push({id:randomUUID(),name:p.category,active:true});
     if(!d.id)s.products.push(p); if(before!==next)movement(p,before,'adjustment','Cadastro');
     return {...result,id:p.id};
   }

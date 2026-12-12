@@ -43,7 +43,7 @@ const api={
  inventory:async(id,limit=300)=>{const s=await snap(id);return s.inventory.slice().reverse().slice(0,limit).map(m=>({...m,products:{name:s.products.find(p=>p.id===m.product_id)?.name||'Produto'}}));},
  customerCredit:async(id,cid)=>(await snap(id)).credit.filter(c=>c.customer_id===cid).reverse(),
  openCashInfo:async id=>(await snap(id)).cash.find(c=>c.status==='open')||null,
- saveProduct:async(id,p)=>{const s=await snap(id);if(p.image)fail('UNSUPPORTED','Imagem externa ainda não homologada no modo local.');const old=p.id?byId(s.products,p.id):null;const r=await command(id,'saveProduct',{...p,expectedStock:old?.stock});return byId((await snap(id)).products,p.id||r.operationId);},
+ saveProduct:async(id,p)=>{const s=await snap(id);if(p.image)fail('UNSUPPORTED','Imagem externa ainda não homologada no modo local.');const old=p.id?byId(s.products,p.id):null;const r=await command(id,'saveProduct',{...p,expectedStock:p.expectedStock??old?.stock});return byId((await snap(id)).products,p.id||r.operationId);},
  adjustStock:async(pid,quantity,movementType,note)=>{const id=identity?.storeId,p=byId((await snap(id)).products,pid);await command(id,'adjustStock',{productId:pid,quantity,movementType,note,expectedStock:p.stock});return byId((await snap(id)).products,pid).stock;},
  saveCustomer:async(id,c)=>{const r=await command(id,'saveCustomer',c);return c.id||r.operationId;},
  receivePayment:async(id,customerId,amount,note,payment)=>{if(!['dinheiro','pix','cartao'].includes(payment))fail('INVALID','Informe a forma de recebimento.');await command(id,'receivePayment',{customerId,amount,note,payment});return byId((await snap(id)).customers,customerId).current_debt;},

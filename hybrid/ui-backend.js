@@ -37,7 +37,7 @@ const api={
  context:async()=>{if(!session())return {session:null,stores:[],store:null};const s=(await view()).snapshot;const permissions={...s.permissions,promotions:false,staff:false};return {session:session(),stores:[store()],store:store(),membership:{isOwner:false,isAdmin:false,role:s.role,permissions:s.role==='owner'?{sell:true,products:true,stock:true,customers:true,credit:true,reports:true,cash:true,settings:true,promotions:false,staff:false}:permissions}};},
  myStores:async()=>session()?[store()]:[],
  products:async id=>(await snap(id)).products,
- categories:async id=>[...new Set(['Outros',...(await snap(id)).products.map(p=>p.category)])].sort().map(name=>({id:name,name,active:true})),
+ categories:async id=>{const s=await snap(id);return s.categories||[...new Set(['Outros',...s.products.map(p=>p.category)])].map(name=>({id:name,name,active:true}));},
  customers:async(id,search='')=>(await snap(id)).customers.filter(c=>!search||String(c.customer_name+' '+c.whatsapp).toLowerCase().includes(search.toLowerCase())),
  sales:async(id,limit=500)=>(await snap(id)).sales.slice().reverse().slice(0,limit),
  inventory:async(id,limit=300)=>{const s=await snap(id);return s.inventory.slice().reverse().slice(0,limit).map(m=>({...m,products:{name:s.products.find(p=>p.id===m.product_id)?.name||'Produto'}}));},
@@ -52,7 +52,7 @@ const api={
  finalizeSale:async(id,data,operationId)=>{const c=await api.openCashInfo(id);if(!c)fail('CASH_CLOSED','Abra o caixa.');const r=await command(id,'finalizeSale',{...data,cashId:c.id},operationId);return r.operationId;},
  saleItems:async saleId=>{const s=byId((await snap(identity?.storeId)).sales,saleId);return s.items.map((x,i)=>({id:saleId+'-'+i,product_id:x.productId,product_name:x.name,quantity:x.qty,unit_price:x.price,subtotal:x.line??Math.round(x.qty*x.price*100)/100}));},
  cashReport:async(id,start,end)=>(await snap(id)).cash.filter(c=>(!start||c.opened_at>=start)&&(!end||c.opened_at<=end)),
- promotions:async()=>[],members:async()=>[],createCategory:unsupported,renameCategory:unsupported,savePromotion:unsupported,setPromotionActive:unsupported,saveMember:unsupported,setMemberActive:unsupported,invalidateStore:()=>{},syncOfflineQueue:sync,hybridStatus:status
+ promotions:async()=>[],members:async()=>[],createCategory:async(id,name)=>{await command(id,'createCategory',{name});return (await api.categories(id)).find(c=>c.name===name);},renameCategory:async(id,oldName,name)=>{await command(id,'renameCategory',{oldName,name});return (await api.categories(id)).find(c=>c.name===name);},savePromotion:unsupported,setPromotionActive:unsupported,saveMember:unsupported,setMemberActive:unsupported,invalidateStore:()=>{},syncOfflineQueue:sync,hybridStatus:status
 };
 root.addEventListener('online',sync);
 root.GestaoBackend=Object.freeze(api);

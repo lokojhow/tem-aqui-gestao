@@ -5,7 +5,7 @@ const {createHash,timingSafeEqual}=require('node:crypto');
 const {openStore}=require('./hybrid-local-server.cjs');
 const {execute}=require('./hybrid-operations.cjs');
 const MAX_BODY=1024*1024;
-const allowedCodes=new Set(['INVALID','DENIED','NOT_FOUND','ID_REUSED','STOCK_CONFLICT','PRICE_CONFLICT','CREDIT_CONFLICT','CASH_CONFLICT','CASH_CLOSED','CASH_OPEN','RETRY']);
+const allowedCodes=new Set(['INVALID','DENIED','NOT_FOUND','ID_REUSED','STOCK_CONFLICT','PRICE_CONFLICT','TIME_CONFLICT','CREDIT_CONFLICT','CASH_CONFLICT','CASH_CLOSED','CASH_OPEN','RETRY']);
 function tokenHash(token){return createHash('sha256').update(token).digest('hex');}
 function resolveRegistry(entries,token){
  if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return null;
@@ -36,7 +36,7 @@ function bootstrap(store,actor){
  const products=(can(actor,'sell')||can(actor,'products')||can(actor,'stock'))?s.products.map(p=>({id:p.id,name:p.name,category:p.category,barcode:p.barcode,sku:p.sku,price:p.priceCents/100,stock:p.stockMilli/1000,minimumStock:p.minimumMilli/1000,unit:p.unit,active:p.active,showcase:p.showcase,...(can(actor,'products')?{cost:p.costCents/100}:{})})):[];
  return {storeId:actor.storeId,userId:actor.userId,deviceId:actor.deviceId,role:actor.role,permissions:actor.permissions||{},revision:row.revision,products,
  customers:can(actor,'customers')?s.customers.map(c=>({id:c.id,customer_name:c.customer_name,whatsapp:c.whatsapp,credit_limit:c.limitCents/100,current_debt:c.debtCents/100,total_spent:c.totalSpentCents/100,last_purchase:c.last_purchase,notes:c.notes})):[],
- cash:can(actor,'cash')||can(actor,'sell')?s.cash.filter(c=>c.userId===actor.userId&&c.deviceId===actor.deviceId).map(c=>({id:c.id,status:c.status,opened_at:c.opened_at,opening_amount:c.openingCents/100,cash_sales:c.cashSalesCents/100,expected_amount:(c.openingCents+c.cashSalesCents+c.receiptsCents)/100})):[],
+ cash:can(actor,'cash')||can(actor,'sell')?s.cash.filter(c=>c.userId===actor.userId&&c.deviceId===actor.deviceId).map(c=>({id:c.id,cash_session_id:c.id,status:c.status,opened_at:c.opened_at,opening_amount:c.openingCents/100,cash_sales:c.cashSalesCents/100,expected_amount:(c.openingCents+c.cashSalesCents+c.receiptsCents)/100})):[],
  sales:can(actor,'reports')?s.sales:[],inventory:can(actor,'stock')?s.movements:[],credit:can(actor,'credit')?s.credit:[]};
 }
 function handler({store,resolveActor}){

@@ -43,6 +43,7 @@ function transformApp(source){
  r("logged?'CENTRAL':'LOGIN'","logged?'LOCAL':'LOGIN'");
  r("Entre com a conta do Tem Aqui.","Entre com o operador e token do dispositivo.");
  r("Entre com a mesma conta usada no Tem Aqui.","Entre com o operador e token do dispositivo.");
+ r("$('centralSyncButton')?.addEventListener('click',()=>sync(state.store?.id||''));","$('centralSyncButton')?.addEventListener('click',async()=>{await B().syncOfflineQueue();await sync(state.store?.id||'');});");
  r("await B().signOut();state.session=null;","await B().signOut();location.reload();return;state.session=null;");
  r("state.cart.reduce((a,i)=>a+Number(i.qty||0)*Number(i.price||0),0)","state.cart.reduce((a,i)=>a+Number((BigInt(Math.round(Number(i.qty||0)*1000))*BigInt(Math.round(Number(i.price||0)*100))+500n)/1000n),0)/100");
  r("money(i.price*i.qty)","money(Number((BigInt(Math.round(i.qty*1000))*BigInt(Math.round(i.price*100))+500n)/1000n)/100)");

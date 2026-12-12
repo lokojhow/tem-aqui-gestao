@@ -29,3 +29,5 @@ jobs:
       - name: Testar fila offline
         shell: bash
         run: NODE_PATH="$RUNNER_TEMP/gestao-hybrid-tests/node_modules" node --test desktop/hybrid-outbox.test.cjs desktop/hybrid-terminal.test.cjs
+      - name: Testar contrato do adaptador híbrido
+        run: node hybrid/pilot-adapter.js

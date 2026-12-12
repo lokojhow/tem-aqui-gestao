@@ -33,3 +33,16 @@ test('conflicts are durable and block dependent operations',async()=>{
  assert.equal((await out.sync()).state,'conflict');assert.equal(sent,1);
  assert.deepEqual((await out.list()).map(r=>r.state),['conflict','pending']);out.close();
 });
+
+test('explicit conflict retry resends the identical operation before dependent commands',async()=>{
+ const dbName='retry-conflict-'+crypto.randomUUID();let fail=true;const sent=[];
+ const send=async op=>{sent.push(JSON.stringify(op));return fail?{status:'rejected',code:'STOCK_CONFLICT',operationId:op.id}:{status:'applied',operationId:op.id};};
+ const out=await createOutbox({identity,send,dbName});
+ try{
+ await out.enqueue('finalizeSale',{items:[{qty:1}]},'sale-retry');await out.enqueue('closeCash',{},'close-retry');
+ assert.equal((await out.sync()).state,'conflict');await assert.rejects(out.retryConflict('close-retry'));
+ fail=false;await out.retryConflict('sale-retry');assert.equal((await out.sync()).state,'synced');
+ assert.equal(sent[0],sent[1]);assert.equal((await out.list())[0].previousConflict,'STOCK_CONFLICT');
+ assert.ok((await out.list()).every(r=>r.state==='acknowledged'));
+ }finally{out.close();}
+});

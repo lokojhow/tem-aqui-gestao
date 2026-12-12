@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - name: Testar servidor e interface
-        run: node --test desktop/hybrid-operations.test.cjs desktop/hybrid-api.test.cjs desktop/hybrid-admin.test.cjs desktop/hybrid-web.test.cjs
+        run: node --test desktop/hybrid-operations.test.cjs desktop/hybrid-api.test.cjs desktop/hybrid-admin.test.cjs desktop/hybrid-web.test.cjs desktop/hybrid-catalog.test.cjs
       - name: Testar fila offline
         shell: pwsh
         run: |

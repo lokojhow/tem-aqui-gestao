@@ -1,0 +1,31 @@
+name: Testar núcleo híbrido experimental
+on:
+  push:
+    branches: [feat/modo-hibrido-local]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    if: github.ref == 'refs/heads/feat/modo-hibrido-local'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verificar base SQLite
+        run: node desktop/hybrid-local-server.cjs --self-test
+      - name: Testar operações e API
+        run: node --test desktop/hybrid-operations.test.cjs desktop/hybrid-api.test.cjs
+      - name: Instalar dependência somente para teste da fila
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/gestao-hybrid-tests" --no-save --ignore-scripts --no-audit --no-fund fake-indexeddb@6.0.0
+      - name: Testar fila offline
+        shell: bash
+        run: NODE_PATH="$RUNNER_TEMP/gestao-hybrid-tests/node_modules" node --test desktop/hybrid-outbox.test.cjs

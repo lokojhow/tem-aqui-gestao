@@ -102,7 +102,7 @@ function apply(s,{type,input:d,userId,deviceId,now,operationId,storeId}){
         check(p.stockMilli>=n,'STOCK_CONFLICT','Estoque insuficiente: '+p.name);
         const before=p.stockMilli;p.stockMilli-=n;movement(p,before,'sale',operationId);name=p.name;unit=p.unit;productId=p.id;
       }else{name=str(i.name);unit=opt(i.unit,20)||'un.';}
-      const line=Math.round(n*price/1000);check(Number.isSafeInteger(line),'INVALID','Total inválido');subtotal=add(subtotal,line);
+      const line=Number((BigInt(n)*BigInt(price)+500n)/1000n);check(Number.isSafeInteger(line),'INVALID','Total inválido');subtotal=add(subtotal,line);
       return {productId,name,unit,qty:n/1000,price:price/100,line:line/100};
     });
     const discount=money(d.discount??0),surcharge=money(d.surcharge??0);

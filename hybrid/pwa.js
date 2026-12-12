@@ -1,0 +1,1 @@
+(()=>{'use strict';if('serviceWorker'in navigator)navigator.serviceWorker.register('/hybrid-sw.js',{scope:'/'}).catch(e=>console.warn('Cache offline não instalado',e));navigator.storage?.persist?.().catch(()=>{});})();

@@ -22,7 +22,7 @@ jobs:
       - name: Verificar base SQLite
         run: node desktop/hybrid-local-server.cjs --self-test
       - name: Testar operações e API
-        run: node --test desktop/hybrid-operations.test.cjs desktop/hybrid-api.test.cjs desktop/hybrid-admin.test.cjs
+        run: node --test desktop/hybrid-operations.test.cjs desktop/hybrid-api.test.cjs desktop/hybrid-admin.test.cjs desktop/hybrid-web.test.cjs
       - name: Instalar dependência somente para teste da fila
         shell: bash
         run: npm install --prefix "$RUNNER_TEMP/gestao-hybrid-tests" --no-save --ignore-scripts --no-audit --no-fund fake-indexeddb@6.0.0

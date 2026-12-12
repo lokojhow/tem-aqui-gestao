@@ -1,0 +1,56 @@
+name: Gerar instalador isolado do piloto híbrido
+on:
+  push:
+    branches: [feat/modo-hibrido-local]
+    paths: ['hybrid/**','desktop/hybrid-*.cjs','.github/workflows/hybrid-pilot-installer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feat/modo-hibrido-local'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Testar servidor e interface
+        run: node --test desktop/hybrid-operations.test.cjs desktop/hybrid-api.test.cjs desktop/hybrid-admin.test.cjs desktop/hybrid-web.test.cjs
+      - name: Testar fila offline
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/gestao-hybrid-tests" --no-save --ignore-scripts --no-audit --no-fund fake-indexeddb@6.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Falha nas dependências de teste' }
+          $env:NODE_PATH = "$env:RUNNER_TEMP/gestao-hybrid-tests/node_modules"
+          node --test desktop/hybrid-outbox.test.cjs desktop/hybrid-terminal.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes' }
+      - name: Preparar somente arquivos permitidos
+        shell: pwsh
+        run: |
+          $P = 'hybrid/windows/payload'
+          New-Item -ItemType Directory -Force -Path "$P/desktop","$P/hybrid","$P/windows","$P/runtime" | Out-Null
+          foreach ($F in @('index.html','app-v094.js','styles.css','product-form.css','responsive.css','logo-tem-aqui-gestao.png','icon-192.png','icon-512.png','pos-hid-scanner.js','barcode-scanner.js','barcode-scanner.css')) { Copy-Item $F $P }
+          foreach ($F in @('hybrid-local-server.cjs','hybrid-operations.cjs','hybrid-api.cjs','hybrid-backup.cjs','hybrid-license.cjs','hybrid-server-cli.cjs','hybrid-web.cjs')) { Copy-Item "desktop/$F" "$P/desktop" }
+          foreach ($F in @('outbox.js','terminal.js','ui-backend.js','ui-status.js','pwa.js','manifest.json','service-worker.js')) { Copy-Item "hybrid/$F" "$P/hybrid" }
+          Copy-Item 'hybrid/windows/start-server.ps1','hybrid/windows/backup.ps1' "$P/windows"
+          Copy-Item 'hybrid/README.md' "$P/README.md"
+          Copy-Item (Get-Command node.exe).Source "$P/runtime/node.exe"
+          $License = Join-Path (Split-Path (Get-Command node.exe).Source -Parent) 'LICENSE'
+          if (Test-Path $License) { Copy-Item $License "$P/runtime/LICENSE" }
+          else { Invoke-WebRequest 'https://raw.githubusercontent.com/nodejs/node/v22.16.0/LICENSE' -OutFile "$P/runtime/LICENSE" }
+      - name: Compilar instalador de teste
+        shell: pwsh
+        run: |
+          $Compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $Compiler)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar compilador' } }
+          & $Compiler /Qp hybrid/windows/pilot.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no instalador' }
+          Get-FileHash hybrid/windows/Output/Tem-Aqui-Gestao-Hybrid-Piloto-Setup.exe -Algorithm SHA256 | Format-List | Out-File hybrid/windows/Output/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tem-Aqui-Gestao-Hybrid-Piloto
+          path: hybrid/windows/Output/
+          if-no-files-found: error
+          retention-days: 30

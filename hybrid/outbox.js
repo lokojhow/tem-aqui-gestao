@@ -56,10 +56,15 @@ async function createOutbox({identity,send,dbName}){
   }
   return {state:'synced'};
  }
+ async function retryConflict(operationId){
+  if(active)throw Error('Sincronização em andamento');
+  const t=db.transaction('outbox','readwrite'),done=completion(t),s=t.objectStore('outbox');
+  try{const rows=(await request(s.index('scope').getAll(scope))).sort((a,b)=>a.sequence-b.sequence);const row=rows.find(r=>r.state!=='acknowledged');if(!row||row.state!=='conflict'||row.operation.id!==operationId)throw Error('Conflito não encontrado na primeira pendência');await request(s.put({...row,state:'pending',previousConflict:row.code,retryRequestedAt:new Date().toISOString()}));await done;}catch(e){try{t.abort();}catch{}await done.catch(()=>{});throw e;}
+ }
  function sync(){if(!active)active=run().finally(()=>{active=null;});return active;}
  // No reliance on navigator.onLine: server availability differs from internet availability.
  function autoSync(interval=15000){if(!Number.isFinite(interval)||interval<1000)throw Error('Intervalo inválido');const tick=()=>sync().catch(()=>{});const timer=setInterval(tick,interval);root.addEventListener?.('online',tick);tick();return ()=>{clearInterval(timer);root.removeEventListener?.('online',tick);};}
- return {enqueue,list,sync,autoSync,close:()=>db.close()};
+ return {enqueue,list,sync,retryConflict,autoSync,close:()=>db.close()};
 }
 function httpsTransport(base,getToken){
  const url=new URL(base);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('Servidor HTTPS obrigatório');

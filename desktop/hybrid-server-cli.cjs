@@ -3,6 +3,7 @@
 // Configuration, private TLS keys and database must NEVER be committed.
 const fs=require('node:fs'),path=require('node:path'),{randomBytes,randomUUID}=require('node:crypto');
 const {startApi,resolveRegistry,tokenHash}=require('./hybrid-api.cjs');
+const {createWeb}=require('./hybrid-web.cjs');
 const {createBackup,restoreToNewFile,integrity}=require('./hybrid-backup.cjs');
 const ID=/^[A-Za-z0-9_-]{1,80}$/;
 const KEYS=['sell','products','stock','customers','credit','reports','cash','settings'];
@@ -55,7 +56,7 @@ async function main(args){
  if(cmd==='serve'){
   const key=fs.readFileSync(abs(file,c.tls.key)),cert=fs.readFileSync(abs(file,c.tls.cert));
   if(!Number.isInteger(c.port)||c.port<1||c.port>65535||typeof c.host!=='string')throw Error('Endereço inválido');
-  const api=await startApi({filename:abs(file,c.database),host:c.host,port:c.port,tls:{key,cert},resolveActor:token=>resolveRegistry(read(file).devices,token)});
+  const api=await startApi({filename:abs(file,c.database),host:c.host,port:c.port,tls:{key,cert},web:createWeb(),resolveActor:token=>resolveRegistry(read(file).devices,token)});
   console.log('API experimental HTTPS na porta '+api.address.port);
   const stop=()=>api.close().catch(e=>{console.error(e.message);process.exitCode=1;});
   process.once('SIGINT',stop);process.once('SIGTERM',stop);return;

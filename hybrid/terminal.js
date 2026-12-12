@@ -9,15 +9,20 @@ const error=(code,message)=>{throw Object.assign(Error(message),{code});};
 const check=(v,code,msg)=>{if(!v)error(code,msg);};
 const scale=(v,s)=>{const n=Math.round(v*s);check(typeof v==='number'&&Number.isFinite(v)&&v>=0&&Number.isSafeInteger(n)&&n<=1000000000&&Math.abs(v*s-n)<0.00001,'INVALID','Valor inválido');return n;};
 const cents=x=>scale(x,100),milli=x=>scale(x,1000);
-const required={openCash:'cash',closeCash:'cash',finalizeSale:'sell',saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit'};
+const required={openCash:'cash',closeCash:'cash',finalizeSale:'sell',saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit',createCategory:'products',renameCategory:'products'};
 function projectOne(base,op){
  const d=op.data,s=copy(base),now=op.createdAt;
+ s.categories??=[...new Set(['Outros',...s.products.map(p=>p.category)])].map(name=>({id:name,name,active:true}));
  check(s.role==='owner'||s.permissions?.[required[op.type]]===true,'DENIED','Sem permissão');
  const find=(rows,id)=>{const r=rows.find(x=>x.id===id);check(r,'NOT_FOUND','Registro não disponível no aparelho');return r;};
  const cash=()=>{const r=s.cash.find(x=>x.status==='open');check(r,'CASH_CLOSED','Abra o caixa');return r;};
  const change=(p,n)=>{check(n>=0,'STOCK_CONFLICT','Estoque insuficiente: '+p.name);p.stock=n/1000;};
  const name=x=>{check(typeof x==='string'&&x.trim(),'INVALID','Informe o nome');return x.trim();};
- if(op.type==='openCash'){
+ if(op.type==='createCategory'){
+  const n=name(d.name);check(n.length<=60&&!s.categories.some(c=>c.name.toLowerCase()===n.toLowerCase()),'INVALID','Categoria inválida ou duplicada');s.categories.push({id:op.id,name:n,active:true,pending_sync:true});
+ }else if(op.type==='renameCategory'){
+  const n=name(d.name),cat=s.categories.find(c=>c.name===d.oldName);check(cat,'NOT_FOUND','Categoria não encontrada');check(n.length<=60&&!s.categories.some(c=>c.id!==cat.id&&c.name.toLowerCase()===n.toLowerCase()),'INVALID','Categoria inválida ou duplicada');cat.name=n;for(const p of s.products)if(p.category===d.oldName)p.category=n;
+ }else if(op.type==='openCash'){
   check(!s.cash.some(x=>x.status==='open'),'CASH_OPEN','Caixa já aberto');
   const opening=cents(d.opening??0)/100;s.cash.push({id:op.id,cash_session_id:op.id,status:'open',opened_at:now,opening_amount:opening,cash_sales:0,expected_amount:opening,pending_sync:true});
  }else if(op.type==='closeCash'){
@@ -44,7 +49,7 @@ function projectOne(base,op){
   const p=d.id?find(s.products,d.id):{id:op.id,stock:0};
   if(d.id)check(d.expectedStock===p.stock,'STOCK_CONFLICT','Estoque mudou');
   check(!d.barcode||!s.products.some(x=>x.id!==p.id&&x.barcode===d.barcode),'INVALID','Código de barras duplicado');
-  Object.assign(p,{name:name(d.name),category:d.category||'Outros',barcode:d.barcode||'',sku:d.sku||'',price:cents(d.price)/100,cost:cents(d.cost??0)/100,stock:milli(d.stock??p.stock)/1000,minimumStock:milli(d.minimumStock??0)/1000,unit:d.unit||'un.',active:d.active!==false,showcase:d.showcase!==false,pending_sync:true});if(!d.id)s.products.push(p);
+  Object.assign(p,{name:name(d.name),category:d.category||'Outros',barcode:d.barcode||'',sku:d.sku||'',price:cents(d.price)/100,cost:cents(d.cost??0)/100,stock:milli(d.stock??p.stock)/1000,minimumStock:milli(d.minimumStock??0)/1000,unit:d.unit||'un.',active:d.active!==false,showcase:d.showcase!==false,pending_sync:true});if(!d.id)s.products.push(p);if(!s.categories.some(c=>c.name===p.category))s.categories.push({id:p.category,name:p.category,active:true,pending_sync:true});
  }else if(op.type==='adjustStock'){
   const p=find(s.products,d.productId),n=milli(d.quantity),before=milli(p.stock);
   check(['entry','exit','adjustment'].includes(d.movementType),'INVALID','Movimento inválido');

@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {openStore}=require('./hybrid-local-server.cjs');
+const {execute}=require('./hybrid-operations.cjs');
+test('atomic sales, retry after restart, permissions, cash and credit',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hybrid-commercial-'));const file=path.join(dir,'db.sqlite');let db;
+ const actor={storeId:'store1',userId:'owner',deviceId:'pc1',active:true,role:'owner'};
+ const op=(id,type,data,a=actor)=>({id,type,data,storeId:a.storeId,userId:a.userId,deviceId:a.deviceId});
+ const run=(id,type,data,a=actor)=>execute(db,a,op(id,type,data,a));
+ const state=()=>db.read('store1','commercial-v1').value;
+ try {
+ db=openStore(file);
+ run('p1','saveProduct',{name:'Arroz',price:5.25,stock:3,barcode:'001'});
+ run('c1','saveCustomer',{name:'Cliente',limit:20});
+ run('cash1','openCash',{opening:10});
+ const data={cashId:'cash1',items:[{productId:'p1',qty:1.5,price:5.25}],payment:'ficha',customerId:'c1'};
+ const result=run('sale1','finalizeSale',data);
+ assert.equal(result.total,7.88);assert.equal(state().products[0].stockMilli,1500);assert.equal(state().customers[0].debtCents,788);
+ db.close();db=openStore(file);
+ assert.equal(run('sale1','finalizeSale',data).replayed,true);assert.equal(state().sales.length,1);
+ assert.throws(()=>run('sale1','finalizeSale',{...data,discount:1}),{code:'ID_REUSED'});
+ const other={...actor,deviceId:'phone1',userId:'seller',role:'employee',permissions:{cash:true,sell:true}};
+ run('cash2','openCash',{opening:0},other);
+ const bad={cashId:'cash2',items:[{productId:'p1',qty:1,price:5.25},{productId:'p1',qty:1,price:5.25}],payment:'pix'};
+ assert.throws(()=>run('bad','finalizeSale',bad,other),{code:'STOCK_CONFLICT'});
+ assert.equal(state().products[0].stockMilli,1500);assert.equal(state().sales.length,1);assert.equal(db.read('store1','op:bad').revision,0);
+ assert.throws(()=>run('edit','saveProduct',{name:'Outro',price:1,stock:1},other),{code:'DENIED'});
+ assert.throws(()=>execute(db,other,op('wrong','openCash',{opening:0})),{code:'DENIED'});
+ assert.throws(()=>run('price','finalizeSale',{...bad,items:[{productId:'p1',qty:1,price:0.01}]},other),{code:'PRICE_CONFLICT'});
+ run('sale2','finalizeSale',{...bad,items:[{productId:'p1',qty:1,price:5.25}]},other);
+ run('receipt1','receivePayment',{customerId:'c1',amount:3,payment:'dinheiro'});
+ assert.equal(state().customers[0].debtCents,488);
+ assert.throws(()=>run('overpay','receivePayment',{customerId:'c1',amount:5,payment:'dinheiro'}),{code:'CREDIT_CONFLICT'});
+ run('close1','closeCash',{cashId:'cash1',counted:13});
+ assert.equal(state().cash[0].differenceCents,0);
+ assert.equal(state().products[0].stockMilli,500);
+ assert.equal(db.read('store2','commercial-v1').revision,0);
+ assert.throws(()=>run('closed','finalizeSale',data),{code:'CASH_CLOSED'});
+ }finally{if(db)db.close();fs.rmSync(dir,{recursive:true,force:true});}
+});

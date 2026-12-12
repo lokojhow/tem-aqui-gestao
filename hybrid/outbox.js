@@ -42,7 +42,7 @@ async function createOutbox({identity,send,dbName}){
    if(row.state==='conflict')return {state:'conflict',operationId:row.operation.id,code:row.code};
    let reply;
    try{reply=await send(row.operation);}
-   catch(e){return {state:'offline',operationId:row.operation.id};}
+   catch(e){return {state:e?.code==='AUTH_DENIED'?'unauthorized':'offline',operationId:row.operation.id};}
    if(reply?.operationId!==row.operation.id)return {state:'invalid_response',operationId:row.operation.id};
    if(reply.status==='applied'){
     await transition(row.sequence,row.operation.id,{state:'acknowledged',receipt:reply,acknowledgedAt:new Date().toISOString(),attempts:row.attempts+1});
@@ -66,6 +66,7 @@ function httpsTransport(base,getToken){
  return async operation=>{
   const token=await getToken();if(typeof token!=='string'||!token)throw Error('Credencial indisponível');
   const response=await fetch(new URL('/v1/operations',url),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(operation),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)});
+  if(response.status===401)throw Object.assign(Error('Dispositivo não autorizado'),{code:'AUTH_DENIED'});
   if(!response.ok&&response.status!==409&&response.status!==422&&response.status!==403)throw Error('Servidor indisponível ou sessão expirada');
   return response.json();
  };

@@ -5,7 +5,7 @@ const ROOT=path.resolve(__dirname,'..');
 const assets={
  '/styles.css':'styles.css','/product-form.css':'product-form.css','/responsive.css':'responsive.css',
  '/logo-tem-aqui-gestao.png':'logo-tem-aqui-gestao.png','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png',
- '/hybrid/outbox.js':'hybrid/outbox.js','/hybrid/terminal.js':'hybrid/terminal.js','/hybrid/ui-backend.js':'hybrid/ui-backend.js','/hybrid/ui-status.js':'hybrid/ui-status.js',
+ '/hybrid/pricing.js':'hybrid/pricing.js','/hybrid/outbox.js':'hybrid/outbox.js','/hybrid/terminal.js':'hybrid/terminal.js','/hybrid/ui-backend.js':'hybrid/ui-backend.js','/hybrid/ui-status.js':'hybrid/ui-status.js',
  '/hybrid/pwa.js':'hybrid/pwa.js','/hybrid-sw.js':'hybrid/service-worker.js','/hybrid-manifest.json':'hybrid/manifest.json','/pos-hid-scanner.js':'pos-hid-scanner.js','/barcode-scanner.js':'barcode-scanner.js','/barcode-scanner.css':'barcode-scanner.css'
 };
 const mime={'.js':'text/javascript; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.json':'application/json; charset=utf-8'};
@@ -16,13 +16,14 @@ function html(source){
  s=replaceOne(s,'<link rel="stylesheet" href="product-form.css?v=1">','<link rel="stylesheet" href="product-form.css?v=1"><link rel="stylesheet" href="/responsive.css"><link rel="stylesheet" href="/barcode-scanner.css">');
  const start=s.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>');
  if(start<0||!s.slice(start).includes('</body>'))throw Error('Scripts originais não encontrados');
- s=s.slice(0,start)+['/hybrid/outbox.js','/hybrid/terminal.js','/hybrid/ui-backend.js','/hybrid-ui.js','/hybrid/ui-status.js','/pos-hid-scanner.js','/barcode-scanner.js','/hybrid/pwa.js'].map(src=>'<script src="'+src+'"></script>').join('\n')+'\n</body>\n</html>';
+ s=s.slice(0,start)+['/hybrid/pricing.js','/hybrid/outbox.js','/hybrid/terminal.js','/hybrid/ui-backend.js','/hybrid-ui.js','/hybrid/ui-status.js','/pos-hid-scanner.js','/barcode-scanner.js','/hybrid/pwa.js'].map(src=>'<script src="'+src+'"></script>').join('\n')+'\n</body>\n</html>';
  s=replaceOne(s,'Use a mesma conta cadastrada no Tem Aqui.','Modo local experimental. Use o identificador do operador e o token do dispositivo.');
  s=replaceOne(s,'E-mail<input id="centralEmail" type="email" required autocomplete="username">','Operador<input id="centralEmail" type="text" required autocomplete="off">');
  s=replaceOne(s,'Senha<input id="centralPassword" type="password" required autocomplete="current-password">','Token do dispositivo<input id="centralPassword" type="password" required autocomplete="off" minlength="64" maxlength="64">');
  s=replaceOne(s,'<h2>Banco Central Tem Aqui</h2>','<h2>Servidor do estabelecimento</h2>');
  s=replaceOne(s,'Quando o Supabase do Tem Aqui for conectado, produtos, lojas e equipe passam a vir do banco central. Os dados locais continuam como segurança até a migração ser conferida.','Modo independente experimental. As operações pendentes ficam neste aparelho até a confirmação pelo servidor. Não usar dados reais.');
  s=replaceOne(s,'<button id="openStaffFromSettings" class="light-button full">👥 Configurar funcionários e permissões</button>','');
+ s=replaceOne(s,'<input id="promotionPublish" type="checkbox">','<input id="promotionPublish" type="checkbox" disabled>');
  s=replaceOne(s,'<label>Observação<input id="paymentNote"','<label>Forma de recebimento<select id="hybridReceiptMethod" required><option value="">Selecione</option><option value="dinheiro">Dinheiro</option><option value="pix">Pix</option><option value="cartao">Cartão</option></select></label><label>Observação<input id="paymentNote"');
  return s;
 }
@@ -45,6 +46,8 @@ function transformApp(source){
  r("await B().signOut();state.session=null;","await B().signOut();location.reload();return;state.session=null;");
  r("state.cart.reduce((a,i)=>a+Number(i.qty||0)*Number(i.price||0),0)","state.cart.reduce((a,i)=>a+Number((BigInt(Math.round(Number(i.qty||0)*1000))*BigInt(Math.round(Number(i.price||0)*100))+500n)/1000n),0)/100");
  r("money(i.price*i.qty)","money(Number((BigInt(Math.round(i.qty*1000))*BigInt(Math.round(i.price*100))+500n)/1000n)/100)");
+ r("can('promotions')?B().promotions(sid)","(can('promotions')||can('sell'))?B().promotions(sid)");
+ r("return pr?Math.max(0,Number(p.price)*(1-Number(pr.discount_percent||0)/100)):Number(p.price||0);","return window.GestaoHybridPricing.priceCents(Math.round(Number(p.price||0)*100),state.promotions,p.id,Date.now())/100;");
  return s;
 }
 function createWeb(root=ROOT){

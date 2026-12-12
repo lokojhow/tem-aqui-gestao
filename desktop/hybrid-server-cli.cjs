@@ -6,7 +6,7 @@ const {startApi,resolveRegistry,tokenHash}=require('./hybrid-api.cjs');
 const {createWeb}=require('./hybrid-web.cjs');
 const {createBackup,restoreToNewFile,integrity}=require('./hybrid-backup.cjs');
 const ID=/^[A-Za-z0-9_-]{1,80}$/;
-const KEYS=['sell','products','stock','customers','credit','reports','cash','settings'];
+const KEYS=['sell','products','stock','customers','credit','reports','cash','settings','promotions'];
 const safeId=x=>{if(typeof x!=='string'||!ID.test(x))throw Error('Identificador inválido');return x;};
 const configPath=x=>{if(!x)throw Error('Informe o caminho da configuração');return path.resolve(x);};
 function read(file){

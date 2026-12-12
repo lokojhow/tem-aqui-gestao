@@ -33,7 +33,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$P/desktop","$P/hybrid","$P/windows","$P/runtime" | Out-Null
           foreach ($F in @('index.html','app-v094.js','styles.css','product-form.css','responsive.css','logo-tem-aqui-gestao.png','icon-192.png','icon-512.png','pos-hid-scanner.js','barcode-scanner.js','barcode-scanner.css')) { Copy-Item $F $P }
           foreach ($F in @('hybrid-local-server.cjs','hybrid-operations.cjs','hybrid-api.cjs','hybrid-backup.cjs','hybrid-license.cjs','hybrid-server-cli.cjs','hybrid-web.cjs')) { Copy-Item "desktop/$F" "$P/desktop" }
-          foreach ($F in @('outbox.js','terminal.js','ui-backend.js','ui-status.js','pwa.js','manifest.json','service-worker.js')) { Copy-Item "hybrid/$F" "$P/hybrid" }
+          foreach ($F in @('pricing.js','outbox.js','terminal.js','ui-backend.js','ui-status.js','pwa.js','manifest.json','service-worker.js')) { Copy-Item "hybrid/$F" "$P/hybrid" }
           Copy-Item 'hybrid/windows/start-server.ps1','hybrid/windows/backup.ps1' "$P/windows"
           Copy-Item 'hybrid/README.md' "$P/README.md"
           Copy-Item (Get-Command node.exe).Source "$P/runtime/node.exe"

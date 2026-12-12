@@ -2,6 +2,7 @@
 // Experimental commercial core. No connection to the production UI or cloud.
 // All actor fields MUST be supplied by the authenticated server, not by a client.
 const { createHash, randomUUID } = require('node:crypto');
+const pricing=require('../hybrid/pricing.js');
 const fail = (code,message) => { throw Object.assign(new Error(message),{code}); };
 const check = (ok,code,message) => { if(!ok) fail(code,message); };
 const str = (x,max=200) => { check(typeof x==='string'&&x.trim().length>0&&x.length<=max,'INVALID','Texto inválido'); return x.trim(); };
@@ -16,7 +17,7 @@ function canonical(x) {
   if(Array.isArray(x)) return '['+x.map(canonical).join(',')+']';
   return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}';
 }
-const required={saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit',openCash:'cash',closeCash:'cash',finalizeSale:'sell',createCategory:'products',renameCategory:'products'};
+const required={saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit',openCash:'cash',closeCash:'cash',finalizeSale:'sell',createCategory:'products',renameCategory:'products',savePromotion:'promotions',setPromotionActive:'promotions'};
 function execute(store,actor,op) {
   check(actor&&actor.active===true,'DENIED','Acesso inativo');
   const storeId=id(actor.storeId), userId=id(actor.userId), deviceId=id(actor.deviceId);
@@ -53,6 +54,16 @@ function apply(s,{type,input:d,userId,deviceId,now,operationId,storeId}){
   const movement=(p,before,kind,note)=>s.movements.push({id:randomUUID(),product_id:p.id,previous_stock:before/1000,new_stock:p.stockMilli/1000,quantity:Math.abs(p.stockMilli-before)/1000,movement_type:kind,note,user_id:userId,created_at:now});
   const result={operationId,status:'applied'};
   s.categories??=[...new Set(['Outros',...s.products.map(p=>p.category)])].map(name=>({id:randomUUID(),name,active:true}));
+  s.promotions??=[];
+  if(type==='savePromotion'){
+    const prior=d.id?find(s.promotions,d.id):null;
+    const campaign=pricing.campaign(d,s.products,prior?.id||operationId);
+    if(prior)Object.assign(prior,campaign);else s.promotions.push(campaign);
+    return {...result,id:campaign.id};
+  }
+  if(type==='setPromotionActive'){
+    const prior=find(s.promotions,d.id);check(typeof d.active==='boolean','INVALID','Estado inválido');prior.active=d.active;return {...result,id:prior.id};
+  }
   if(type==='createCategory'){
     const name=str(d.name,60);check(!s.categories.some(c=>c.name.toLowerCase()===name.toLowerCase()),'INVALID','Categoria já existe');
     s.categories.push({id:operationId,name,active:true});return {...result,id:operationId};
@@ -109,7 +120,7 @@ function apply(s,{type,input:d,userId,deviceId,now,operationId,storeId}){
       const price=money(i.price);let name,unit,productId=null;
       if(i.productId){
         const p=find(s.products,i.productId);check(p.active,'INVALID','Produto inativo');
-        check(price===p.priceCents,'PRICE_CONFLICT','Preço mudou ou promoção não homologada');
+        check(price===pricing.priceCents(p.priceCents,s.promotions,p.id,now),'PRICE_CONFLICT','Preço mudou ou promoção não homologada');
         check(p.stockMilli>=n,'STOCK_CONFLICT','Estoque insuficiente: '+p.name);
         const before=p.stockMilli;p.stockMilli-=n;movement(p,before,'sale',operationId);name=p.name;unit=p.unit;productId=p.id;
       }else{name=str(i.name);unit=opt(i.unit,20)||'un.';}

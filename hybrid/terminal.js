@@ -9,7 +9,7 @@ const error=(code,message)=>{throw Object.assign(Error(message),{code});};
 const check=(v,code,msg)=>{if(!v)error(code,msg);};
 const scale=(v,s)=>{const n=Math.round(v*s);check(typeof v==='number'&&Number.isFinite(v)&&v>=0&&Number.isSafeInteger(n)&&n<=1000000000&&Math.abs(v*s-n)<0.00001,'INVALID','Valor inválido');return n;};
 const cents=x=>scale(x,100),milli=x=>scale(x,1000);
-const required={openCash:'cash',closeCash:'cash',finalizeSale:'sell',saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit',createCategory:'products',renameCategory:'products'};
+const required={openCash:'cash',closeCash:'cash',finalizeSale:'sell',saveProduct:'products',adjustStock:'stock',saveCustomer:'customers',receivePayment:'credit',createCategory:'products',renameCategory:'products',savePromotion:'promotions',setPromotionActive:'promotions'};
 function projectOne(base,op){
  const d=op.data,s=copy(base),now=op.createdAt;
  s.categories??=[...new Set(['Outros',...s.products.map(p=>p.category)])].map(name=>({id:name,name,active:true}));
@@ -18,7 +18,12 @@ function projectOne(base,op){
  const cash=()=>{const r=s.cash.find(x=>x.status==='open');check(r,'CASH_CLOSED','Abra o caixa');return r;};
  const change=(p,n)=>{check(n>=0,'STOCK_CONFLICT','Estoque insuficiente: '+p.name);p.stock=n/1000;};
  const name=x=>{check(typeof x==='string'&&x.trim(),'INVALID','Informe o nome');return x.trim();};
- if(op.type==='createCategory'){
+ s.promotions??=[];
+ if(op.type==='savePromotion'){
+  const old=d.id?find(s.promotions,d.id):null, p=root.GestaoHybridPricing.campaign(d,s.products,old?.id||op.id);if(old)Object.assign(old,p);else s.promotions.push(p);
+ }else if(op.type==='setPromotionActive'){
+  check(typeof d.active==='boolean','INVALID','Estado inválido');find(s.promotions,d.id).active=d.active;
+ }else if(op.type==='createCategory'){
   const n=name(d.name);check(n.length<=60&&!s.categories.some(c=>c.name.toLowerCase()===n.toLowerCase()),'INVALID','Categoria inválida ou duplicada');s.categories.push({id:op.id,name:n,active:true,pending_sync:true});
  }else if(op.type==='renameCategory'){
   const n=name(d.name),cat=s.categories.find(c=>c.name===d.oldName);check(cat,'NOT_FOUND','Categoria não encontrada');check(n.length<=60&&!s.categories.some(c=>c.id!==cat.id&&c.name.toLowerCase()===n.toLowerCase()),'INVALID','Categoria inválida ou duplicada');cat.name=n;for(const p of s.products)if(p.category===d.oldName)p.category=n;
@@ -34,7 +39,7 @@ function projectOne(base,op){
   let subtotal=0;
   for(const i of d.items){
    const n=milli(i.qty),price=cents(i.price);check(n>0,'INVALID','Quantidade inválida');
-   if(i.productId){const p=find(s.products,i.productId);check(p.active!==false,'INVALID','Produto inativo');check(cents(p.price)===price,'PRICE_CONFLICT','Preço mudou');change(p,milli(p.stock)-n);}
+   if(i.productId){const p=find(s.products,i.productId);check(p.active!==false,'INVALID','Produto inativo');check((root.GestaoHybridPricing?root.GestaoHybridPricing.priceCents(cents(p.price),s.promotions,p.id,now):cents(p.price))===price,'PRICE_CONFLICT','Preço mudou');change(p,milli(p.stock)-n);}
    else name(i.name);
    subtotal+=Number((BigInt(n)*BigInt(price)+500n)/1000n);check(Number.isSafeInteger(subtotal),'INVALID','Total inválido');
   }

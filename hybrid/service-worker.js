@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='tem-aqui-hybrid-pilot-v1';
-const ASSETS=['/','/styles.css?v=0.9.3','/product-form.css?v=1','/responsive.css','/barcode-scanner.css','/logo-tem-aqui-gestao.png','/icon-192.png','/icon-512.png','/hybrid-manifest.json','/hybrid/outbox.js','/hybrid/terminal.js','/hybrid/ui-backend.js','/hybrid-ui.js','/hybrid/ui-status.js','/pos-hid-scanner.js','/barcode-scanner.js','/hybrid/pwa.js'];
+const CACHE='tem-aqui-hybrid-pilot-v2';
+const ASSETS=['/','/styles.css?v=0.9.3','/product-form.css?v=1','/responsive.css','/barcode-scanner.css','/logo-tem-aqui-gestao.png','/icon-192.png','/icon-512.png','/hybrid-manifest.json','/hybrid/pricing.js','/hybrid/outbox.js','/hybrid/terminal.js','/hybrid/ui-backend.js','/hybrid-ui.js','/hybrid/ui-status.js','/pos-hid-scanner.js','/barcode-scanner.js','/hybrid/pwa.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('tem-aqui-hybrid-pilot-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||u.pathname.startsWith('/v1/')||u.pathname==='/health')return;const key=e.request.mode==='navigate'&&u.pathname==='/'?'/':u.pathname+u.search;if(!ASSETS.includes(key))return;e.respondWith(fetch(e.request).catch(()=>caches.open(CACHE).then(c=>c.match(key)).then(r=>r||Response.error())));});
